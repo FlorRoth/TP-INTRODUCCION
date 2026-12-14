@@ -1,5 +1,5 @@
 """
-Presentación Ejecutiva Interactiva — Trabajo Práctico Integrador:
+Presentación Ejecutiva Interactiva — Trabajo Práctico Integrador (Versión Modificada):
 "Producción de energía registrada mundialmente" (1971–2024)
 
 Universidad del Gran Rosario · Introducción al Aprendizaje Automático · Grupo 17
@@ -16,10 +16,12 @@ from plotly.subplots import make_subplots
 import streamlit as st
 
 from data_loader import (
-    ACTIVE_PCA_PRODUCTS,
     CLUSTER_METADATA,
+    COUNTRY_DISPLAY_MAP,
     FINAL_10_COLUMNS,
     MACRO_AGGREGATES,
+    PCA_5_PRODUCTS,
+    PRIMARY_6_PRODUCTS,
     PRODUCT_SHORT_LABELS,
     build_supervised_diagnostics,
     compute_pca_and_clusters,
@@ -32,7 +34,7 @@ from data_loader import (
 # Configuración global de página y paleta energética ejecutiva
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="Producción de energía registrada mundialmente | UGR",
+    page_title="Producción de energía registrada mundialmente | UGR Grupo 17",
     page_icon="⚡",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -47,18 +49,18 @@ PALETTE = {
     "amber": "#F59E0B",
     "red": "#EF4444",
     "violet": "#8B5CF6",
+    "blue": "#3B82F6",
     "slate": "#94A3B8",
     "text": "#F1F5F9",
 }
 
 PRODUCT_COLORS = {
-    "Carbón, turba y esquisto bituminoso": "#F59E0B",
     "Crudo, líquidos de gas natural y materias primas": "#06B6D4",
+    "Carbón, turba y esquisto bituminoso": "#F59E0B",
     "Gas natural": "#38BDF8",
-    "Nuclear": "#8B5CF6",
     "Energías renovables y residuos": "#10B981",
+    "Nuclear": "#8B5CF6",
     "Calor": "#FB7185",
-    "Total": "#F8FAFC",
 }
 
 SECTIONS = [
@@ -175,7 +177,7 @@ def style_plotly(fig: go.Figure, height: int = 440, title: str | None = None) ->
         plot_bgcolor="rgba(11, 19, 43, 0.55)",
         font=dict(color=PALETTE["text"], family="Inter, sans-serif", size=12),
         height=height,
-        margin=dict(l=48, r=30, t=62 if title else 34, b=45),
+        margin=dict(l=48, r=30, t=64 if title else 34, b=45),
         hoverlabel=dict(bgcolor="#0F172A", bordercolor="#06B6D4", font_size=12),
         legend=dict(
             bgcolor="rgba(11, 19, 43, 0.65)",
@@ -224,8 +226,9 @@ def render_sidebar(bundle: dict) -> str:
             <div class="sidebar-credit" style="margin-bottom:0.8rem;">
                 <strong>{source_icon} Fuente de datos activa</strong><br/>
                 <span style="color:#06B6D4;">{bundle['source_label']}</span><br/>
-                Dataset original: <strong>{bundle['raw_shape'][0]:,} × {bundle['raw_shape'][1]}</strong><br/>
-                Producción limpia: <strong>{bundle['study_stats']['n_records']:,}</strong> reg.
+                Original: <strong>{bundle['raw_shape'][0]:,} × {bundle['raw_shape'][1]}</strong><br/>
+                Longitudinal: <strong>{bundle['long_total_shape'][0]:,} × {bundle['long_total_shape'][1]}</strong><br/>
+                Muestra primaria: <strong>{bundle['study_stats']['n_records']:,}</strong> reg. ({bundle['n_countries_total']} países × {bundle['n_primary_products']} prod.)
             </div>
             """,
             unsafe_allow_html=True,
@@ -263,53 +266,54 @@ def render_sidebar(bundle: dict) -> str:
 
 
 # ===========================================================================
-# SECCIÓN 1: 1.1 DEFINICIÓN DEL PROBLEMA Y LIMPIEZA DE DATOS
+# SECCIÓN 1: 1.1 DEFINICIÓN Y LIMPIEZA DE DATOS (ETL)
 # ===========================================================================
 def render_section_1_etl(bundle: dict) -> None:
     render_hero(
-        "1.1 Definición y Comprensión del Problema",
+        "1.1 Definición y Comprensión del Problema · ETL",
         "Producción de energía registrada mundialmente",
         (
-            "Exploración de la dinámica del sistema energético global mediante la base pública "
+            "Exploración de la producción energética primaria global sobre la base pública "
             "<strong>\"World Energy Balances Highlights 2025\"</strong> de la "
-            "<strong>Agencia Internacional de Energía (IEA)</strong> para el período "
-            "<strong>1971–2024</strong>, integrando limpieza de datos, análisis exploratorio, "
-            "aprendizaje supervisado y aprendizaje no supervisado."
+            "<strong>Agencia Internacional de Energía (IEA)</strong> (período "
+            "<strong>1971–2024 Provisional</strong>), transformando <code>6,832 × 60</code> registros "
+            "anchos en una estructura longitudinal curada de <strong>368,928 × 10</strong> y una "
+            "muestra final de <strong>14,509 observaciones primarias en PJ</strong>."
         ),
     )
 
     raw_rows, raw_cols = bundle["raw_shape"]
+    long_rows, long_cols = bundle["long_total_shape"]
     n_clean = bundle["study_stats"]["n_records"]
     markers = bundle["marker_counts"]
 
-    # Métricas clave ETL
+    # Métricas clave de transformación
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         st.metric(
             "Dataset Original",
             f"{raw_rows:,} × {raw_cols}",
-            "6 categóricas + 54 años (1971–2024)",
+            "1971–2024 Provisional (formato ancho)",
         )
     with c2:
         st.metric(
-            "Dataset Limpio (Producción)",
-            f"{n_clean:,} × 10",
-            "Formato longitudinal (PJ)",
+            "Estructura Longitudinal",
+            f"{long_rows:,} × {long_cols}",
+            "Antes de eliminar NAs",
         )
     with c3:
         st.metric(
-            "Anomalías IEA Imputadas",
-            f"{markers['total']:,}",
-            f"'..' ({markers['..']:,}) · 'c' ({markers['c']}) · '<<' ({markers['<<']})",
+            "Muestra Producción Primaria",
+            f"{n_clean:,} obs.",
+            f"{bundle['n_countries_total']} países reales × {bundle['n_primary_products']} prod. (PJ)",
         )
     with c4:
         st.metric(
-            "Control Físico de Producción",
+            "Control Físico & Anomalías",
             f"{bundle['negative_count']} negativos",
-            f"{bundle['n_aggregates_filtered']} agregados filtrados",
+            f"{markers['total']:,} marcadores IEA → NaN",
         )
 
-    # Motivo de elección y Objetivos del estudio (exactos del TP p. 2)
     with st.expander("🎯 Motivo de elección y Objetivos del estudio", expanded=False):
         o1, o2 = st.columns([1.0, 1.3], gap="large")
         with o1:
@@ -317,25 +321,24 @@ def render_section_1_etl(bundle: dict) -> None:
                 """
                 **Motivo de elección**
 
-                La elección de este conjunto de datos responde a su relevancia crítica para la
-                economía global, la geopolítica y el cambio climático. Trabajar con series
-                temporales multidimensionales reales de la IEA permite comprender la sustitución
-                progresiva de combustibles fósiles por energías renovables y las brechas
-                estructurales entre economías desarrolladas y emergentes.
+                La dinámica energética global resulta crítica para la economía, la geopolítica y
+                la transición climática. Trabajar con series temporales reales de la IEA (1971–2024)
+                permite analizar la evolución de fuentes primarias, comparar modelos predictivos y
+                caracterizar las matrices productivas de 51 países reales sin distorsiones de escala.
                 """
             )
         with o2:
             st.markdown(
                 """
                 **Objetivos específicos**
-                - **Limpieza y estructuración:** Reestructurar el dataset desde un formato tabular
-                  extendido a una estructura longitudinal, resolviendo códigos especiales de datos
-                  faltantes o confidenciales.
-                - **Modelado supervisado:** Predecir cuantitativamente el volumen de producción /
-                  balance energético comparando modelos lineales y basados en árboles de decisión.
-                - **Modelado no supervisado:** Descubrir agrupaciones naturales (clústeres) en los
-                  perfiles energéticos mediante **K-Means** y validar su interpretabilidad geométrica
-                  con **Análisis de Componentes Principales (PCA)**.
+                - **Limpieza y estructuración:** Reestructurar `6,832 × 60` en una tabla longitudinal
+                  de `368,928 × 10`, imputando códigos IEA y aislando `14,509` registros de producción
+                  primaria en `PJ` (51 países reales × 6 productos primarios).
+                - **Modelado supervisado:** Evaluar la capacidad de interpolación histórica de modelos
+                  lineales, árboles y ensambles (`Random Forest`, `Gradient Boosting`) usando `Año`,
+                  `Producto` y `País`.
+                - **Modelado no supervisado:** Agrupar los 51 países mediante **K-Means** y **PCA**
+                  sobre su **composición porcentual (1990–2023)** para identificar matrices estructurales.
                 """
             )
 
@@ -344,61 +347,59 @@ def render_section_1_etl(bundle: dict) -> None:
     left_col, right_col = st.columns([1.25, 1.0], gap="large")
 
     with left_col:
-        with st.expander("1. Reemplazo de valores especiales de la IEA ('..', '<<', 'c')", expanded=True):
+        with st.expander("1. Reemplazo de marcadores especiales IEA ('..', '<<', 'c') → NaN", expanded=True):
             st.markdown(
                 f"""
-                Se identificaron notaciones específicas de la IEA que impedían los cálculos
-                estadísticos y se reemplazaron por valores nulos (`NaN`):
+                Se detectaron los códigos no numéricos de la IEA en las 54 columnas anuales y se
+                reemplazaron por `NaN` para habilitar su conversión numérica:
                 - `..` *(No disponibilidad)*: **{markers['..']:,}** celdas → `NaN`
                 - `c` *(Registros confidenciales)*: **{markers['c']:,}** celdas → `NaN`
                 - `<<` *(Valores insignificantes)*: **{markers['<<']:,}** celda → `NaN`
                 """
             )
-        with st.expander("2. Estandarización numérica de años y limpieza de textos", expanded=True):
+        with st.expander("2. Estandarización numérica de años y limpieza de texto", expanded=True):
             st.markdown(
                 """
-                - Las **54 columnas de años (`1971–2024 Provisional`)** se convirtieron a tipo
-                  numérico continuo, normalizando encabezados (`2024.0` → `'2024'`).
-                - Se eliminaron espacios en blanco adicionales en los textos, evitando duplicaciones
-                  por errores de digitación (ej. `"Australia "` vs `"Australia"`).
-                """
-            )
-        with st.expander("3. Extracción de Flujo_Limpio y Unidad (PJ / GWh) + Formato longitudinal", expanded=False):
-            st.markdown(
-                f"""
-                - Se extrajo la unidad de medida entre paréntesis de la columna `Flujo` para crear
-                  `Flujo_Limpio` y una columna independiente `Unidad` (unidades detectadas:
-                  **{', '.join(bundle['units_found'])}**).
-                - El dataset se reestructuró a formato longitudinal en **10 columnas principales**,
-                  aislando **{n_clean:,} registros válidos de Producción (PJ)**.
+                - Estandarización de las columnas de años (`1971` a `2024 Provisional`) a tipo numérico
+                  continuo (`2024.0` → `'2024'`).
+                - Eliminación de espacios adicionales en columnas de texto (`Pais`, `Producto`, `Flujo`)
+                  evitando duplicaciones (ej. `"Australia "` vs. `"Australia"`).
                 """
             )
-        with st.expander("4. Control lógico de producciones negativas y filtrado de agregados", expanded=False):
+        with st.expander("3. Separación de Flujo en Flujo_Limpio + Unidad (PJ / GWh) y Melt", expanded=False):
             st.markdown(
                 f"""
-                - **Control físico:** se verificaron **{bundle['negative_count']} inconsistencias**
-                  de producción negativa (físicamente imposibles).
-                - **Exclusión de agregados macro-regionales:** para el análisis por país individual
-                  y el modelado no supervisado se excluyen estrictamente los
-                  **{bundle['n_aggregates_filtered']} agregados**
-                  ({', '.join(f'`{a}`' for a in sorted(MACRO_AGGREGATES))}).
+                - Extracción de la unidad entre paréntesis para generar `Flujo_Limpio` y `Unidad`
+                  (**{', '.join(bundle['units_found'])}**).
+                - Reestructuración `melt` a **{long_rows:,} filas × {long_cols} columnas** antes de
+                  eliminar valores faltantes.
+                """
+            )
+        with st.expander("4. Validación física y selección estricta de producción primaria (14,509 obs.)", expanded=False):
+            st.markdown(
+                f"""
+                - **Control de no-negatividad:** se verificaron **{bundle['negative_count']} inconsistencias**
+                  de producción de energía negativa (físicamente imposibles).
+                - **Depuración estricta para modelado:** se filtró `Flujo_Limpio == "Producción"` en **PJ**,
+                  excluyendo los **{bundle['n_aggregates_filtered']} agregados macro-regionales y mundiales**
+                  ({', '.join(f'`{a}`' for a in sorted(MACRO_AGGREGATES))}), la categoría **`Total`** y los
+                  **productos secundarios** (`Electricidad`, `Productos petrolíferos`), conservando exactamente
+                  **{n_clean:,} observaciones** de **51 países reales** y **6 productos primarios**.
                 """
             )
 
     with right_col:
         etl_stages = [
-            "1. Celdas anuales originales<br>(6,832 × 54)",
-            "2. Datos numéricos válidos<br>(sin '..', 'c', '<<')",
-            "3. Flujo Producción (PJ)<br>(25,930 registros)",
-            "4. Países individuales<br>(sin agregados regionales)",
-            "5. Matriz PCA consolidada<br>(49 países × 7 activas)",
+            "1. Estructura longitudinal total<br>(6,832 × 54 = 368,928 filas)",
+            "2. Celdas numéricas válidas<br>(sin '..', 'c', '<<')",
+            "3. Producción primaria en PJ<br>(51 países × 6 prod. = 14,509)",
+            "4. Matriz porcentual PCA<br>(51 países × 5 fuentes · 1990–2023)",
         ]
         etl_counts = [
-            raw_rows * 54,
-            raw_rows * 54 - markers["total"],
+            long_rows,
+            long_rows - markers["total"],
             n_clean,
-            len(bundle["df_prod_countries"]),
-            49 * 7,
+            51 * 5,
         ]
         fig_funnel = go.Figure(
             go.Funnel(
@@ -411,34 +412,38 @@ def render_section_1_etl(bundle: dict) -> None:
                         "#0E7490",
                         PALETTE["cyan"],
                         PALETTE["emerald"],
-                        PALETTE["amber"],
                     ],
                     line=dict(width=1, color="#0B132B"),
                 ),
             )
         )
-        style_plotly(fig_funnel, height=405, title="Resumen del Proceso de Limpieza y Estructuración")
-        fig_funnel.update_layout(margin=dict(l=20, r=20, t=55, b=20))
+        style_plotly(fig_funnel, height=400, title="Resumen del Pipeline ETL (de 368,928 a 14,509 obs. primarias)")
+        fig_funnel.update_layout(margin=dict(l=20, r=20, t=58, b=20))
         st.plotly_chart(fig_funnel, width="stretch")
 
-    # Tabla comparativa interactiva Antes vs Después
+    # Tabla comparativa Antes vs Después
     st.markdown("### ¿Cómo quedó el dataset final? (Antes vs. Después)")
     tab_after, tab_before = st.tabs(
         [
-            "✅ Dataset Final Limpio (10 Columnas Principales)",
-            "📄 Dataset Original del Excel (Formato Ancho con marcadores IEA)",
+            "✅ Muestra Final de Producción Primaria (14,509 filas × 10 columnas)",
+            "📄 Dataset Original del Excel (6,832 × 60 con marcadores IEA)",
         ]
     )
 
     with tab_after:
-        df_clean = bundle["df_prod_study"]
+        df_clean = bundle["df_primary"]
         f1, f2, f3 = st.columns([1.2, 1.4, 0.8])
         with f1:
             paises_disp = ["Todos"] + sorted(df_clean["Pais"].unique().tolist())
-            pais_sel = st.selectbox("Filtrar por País / Entidad:", paises_disp, index=0)
+            pais_sel = st.selectbox("Filtrar por País (51 reales):", paises_disp, index=0)
         with f2:
-            prods_disp = ["Todos"] + sorted(df_clean["Producto"].unique().tolist())
-            prod_sel = st.selectbox("Filtrar por Producto:", prods_disp, index=0)
+            prods_disp = ["Todos"] + PRIMARY_6_PRODUCTS
+            prod_sel = st.selectbox(
+                "Filtrar por Producto Primario (6 fuentes):",
+                prods_disp,
+                index=0,
+                format_func=lambda x: PRODUCT_SHORT_LABELS.get(x, x),
+            )
         with f3:
             n_rows_show = st.slider("Filas a mostrar:", 10, 100, 25, step=5)
 
@@ -449,9 +454,9 @@ def render_section_1_etl(bundle: dict) -> None:
             df_view = df_view[df_view["Producto"] == prod_sel]
 
         st.caption(
-            f"10 columnas principales: "
+            "10 columnas finales: "
             + " · ".join(f"`{c}`" for c in FINAL_10_COLUMNS)
-            + f" — Mostrando {min(n_rows_show, len(df_view)):,} de {len(df_view):,} registros."
+            + f" — Mostrando {min(n_rows_show, len(df_view)):,} de {len(df_view):,} registros filtrados."
         )
         st.dataframe(
             df_view[FINAL_10_COLUMNS].head(n_rows_show),
@@ -462,7 +467,7 @@ def render_section_1_etl(bundle: dict) -> None:
     with tab_before:
         st.caption(
             f"Muestra del conjunto original ({raw_rows:,} registros × {raw_cols} columnas), "
-            "incluyendo los marcadores literales `'..'` de la IEA antes de su imputación."
+            "incluyendo los marcadores literales `'..'` antes de su imputación."
         )
         st.dataframe(bundle["raw_preview"], width="stretch", hide_index=True)
 
@@ -475,90 +480,84 @@ def render_section_2_eda(bundle: dict) -> None:
         "1.2 Análisis Exploratorio de Datos (EDA)",
         "Análisis Exploratorio de Datos (EDA)",
         (
-            "Exploración de la distribución de las variables energéticas, comportamiento histórico "
-            "global (1971–2024), concentración geográfica por países y detección de valores atípicos "
-            "(<em>outliers</em>) para fundamentar las técnicas de modelado posteriores."
+            "Distribución de las <strong>14,509 observaciones de producción primaria en PJ</strong> "
+            "(51 países reales × 6 productos primarios), evolución histórica (1971–2024 Provisional), "
+            "concentración geográfica en <strong>2023 (último año completo)</strong> y dispersión "
+            "logarítmica por fuente energética."
         ),
     )
 
     stats = bundle["study_stats"]
-    df_countries = bundle["df_prod_countries"]
-    df_study = bundle["df_prod_study"]
+    df_primary = bundle["df_primary"]
 
-    st.markdown("### Definición y Justificación de la Variable Objetivo")
+    st.markdown("### Definición y Justificación de la Variable Objetivo (Producción Primaria en PJ)")
     m1, m2, m3, m4 = st.columns(4)
     with m1:
-        st.metric("Mediana", "9.92", f"Exacto dataset: {stats['median']:.2f} PJ")
+        st.metric("Mediana", f"{stats['median']:,.2f} PJ", "50% de las observaciones debajo")
     with m2:
-        st.metric("Media", f"{stats['mean']:,.1f}", "≈ 646× la mediana")
+        st.metric("Media", f"{stats['mean']:,.2f} PJ", f"≈ {stats['mean'] / stats['median']:.1f}× la mediana")
     with m3:
-        st.metric("Máximo", f"{stats['max']:,.1f}", "Gigantes energéticos")
+        st.metric("Desviación Estándar", f"{stats['std']:,.2f} PJ", "Alta dispersión estructural")
     with m4:
-        st.metric("Asimetría (Skewness)", f"{stats['skewness']:.2f}", "Asimetría extrema positiva")
+        st.metric("Máximo", f"{stats['max']:,.2f} PJ", "Carbón · China (2024 prov.)")
 
     st.markdown(
-        """
+        f"""
         <div class="callout-card">
-            <strong>Hallazgo Estadístico — Asimetría Extrema Positiva (sesgo a la derecha):</strong><br/>
-            El 50% de los registros se ubica por debajo de <strong>9.92 unidades (mediana)</strong>,
-            mientras que el promedio asciende a <strong>6,408.3</strong> impulsado por unos pocos
-            gigantes energéticos (máximo de <strong>642,946.8</strong>). Esto justificó
-            metodológicamente que un modelo lineal clásico tendría dificultades y que se requería
-            de algoritmos no paramétricos robustos como árboles y ensambles.
+            <strong>Hallazgo Estadístico — Marcada Asimetría Positiva (sesgo a la derecha):</strong><br/>
+            El 50% de las observaciones de producción primaria se ubica por debajo de
+            <strong>22.23 PJ (mediana)</strong>, mientras que la media alcanza <strong>898.75 PJ</strong>
+            (con una desviación estándar de <strong>3,978.12 PJ</strong> y un máximo de
+            <strong>97,746.06 PJ</strong>). Esta marcada brecha evidencia la influencia de los grandes
+            productores y justifica comparar modelos capaces de capturar relaciones no lineales.
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    # --- GRÁFICO 1: Evolución Temporal de la Producción Mundial ---
-    st.markdown("### Evolución Temporal de la Producción Mundial")
+    # --- GRÁFICO 1: Evolución Temporal (1971–2024) ---
+    st.markdown("### Evolución Temporal de la Producción Mundial (1971–2024)")
     with st.container(border=True):
-        ctrl1, ctrl2, ctrl3 = st.columns([2.2, 1.1, 1.3])
-        all_products = [
-            "Carbón, turba y esquisto bituminoso",
-            "Crudo, líquidos de gas natural y materias primas",
-            "Gas natural",
-            "Nuclear",
-            "Calor",
-            "Energías renovables y residuos",
-            "Total",
-        ]
-        available_products = [p for p in all_products if p in df_countries["Producto"].unique()]
-
+        ctrl1, ctrl2, ctrl3 = st.columns([2.3, 1.1, 1.2])
         with ctrl1:
             sel_prods = st.multiselect(
-                "Producto Energético:",
-                options=available_products,
-                default=available_products,
+                "Productos primarios (6 fuentes):",
+                options=PRIMARY_6_PRODUCTS,
+                default=PRIMARY_6_PRODUCTS,
                 format_func=lambda x: PRODUCT_SHORT_LABELS.get(x, x),
             )
         with ctrl2:
             yr_range = st.slider("Período (Año):", 1971, 2024, (1971, 2024))
         with ctrl3:
             scope_mode = st.selectbox(
-                "Alcance de agregación:",
-                ["Países individuales (acumulado)", "Dataset global (incluye Mundo)", "País específico"],
+                "Alcance:",
+                ["51 países reales (acumulado)", "País específico"],
                 index=0,
             )
 
         if scope_mode == "País específico":
-            paises_sorted = sorted(df_countries["Pais"].unique().tolist())
+            paises_sorted = sorted(df_primary["Pais"].unique().tolist())
+            default_idx = paises_sorted.index("China") if "China" in paises_sorted else 0
             pais_ts = st.selectbox(
                 "Seleccionar país:",
                 paises_sorted,
-                index=paises_sorted.index("Estados Unidos") if "Estados Unidos" in paises_sorted else 0,
+                index=default_idx,
+                format_func=lambda p: COUNTRY_DISPLAY_MAP.get(p, p),
             )
-            df_ts_base = df_countries[df_countries["Pais"] == pais_ts]
-            ts_title = f"Evolución de la Producción Energética — {pais_ts} ({yr_range[0]}-{yr_range[1]})"
-        elif scope_mode == "Dataset global (incluye Mundo)":
-            df_ts_base = df_study[df_study["Pais"] == "Mundo"]
-            ts_title = f"Evolución de la Producción Energética Mundial ({yr_range[0]}-{yr_range[1]}) · Producción acumulada"
+            df_ts_base = df_primary[df_primary["Pais"] == pais_ts]
+            ts_title = (
+                f"Evolución de la Producción Primaria — {COUNTRY_DISPLAY_MAP.get(pais_ts, pais_ts)} "
+                f"({yr_range[0]}–{yr_range[1]})<br><sup>Producción en PJ · Año 2024 provisional en la fuente IEA</sup>"
+            )
         else:
-            df_ts_base = df_countries
-            ts_title = f"Evolución de la Producción Energética Mundial ({yr_range[0]}-{yr_range[1]}) · Producción acumulada por producto"
+            df_ts_base = df_primary
+            ts_title = (
+                f"Evolución de la Producción Energética Mundial ({yr_range[0]}–{yr_range[1]})"
+                "<br><sup>Producción acumulada en PJ por producto primario (51 países reales) · 2024 provisional</sup>"
+            )
 
         if not sel_prods:
-            st.warning("Seleccione al menos un producto energético para visualizar la evolución temporal.")
+            st.warning("Seleccione al menos un producto energético primario para visualizar la serie.")
         else:
             df_ts = (
                 df_ts_base[
@@ -583,9 +582,22 @@ def render_section_2_eda(bundle: dict) -> None:
                 line=dict(width=2.6),
                 hovertemplate="<b>%{fullData.name}</b><br>Año: %{x}<br>Producción: %{y:,.1f} PJ<extra></extra>",
             )
+            if yr_range[1] == 2024:
+                fig_ts.add_vline(
+                    x=2024,
+                    line_dash="dot",
+                    line_color=PALETTE["amber"],
+                    annotation_text="2024 Provisional",
+                    annotation_position="top left",
+                    annotation_font_color=PALETTE["amber"],
+                )
             style_plotly(fig_ts, height=430, title=ts_title)
             fig_ts.update_layout(hovermode="x unified")
             st.plotly_chart(fig_ts, width="stretch")
+            st.caption(
+                "Nota metodológica: el año **2024** se presenta como **provisional** en la base IEA "
+                "(varios países no OCDE aún no reportan Renovables ni Nuclear completos para 2024)."
+            )
 
     # --- GRÁFICOS 2 y 3 ---
     col_top, col_box = st.columns([1.0, 1.15], gap="large")
@@ -595,10 +607,11 @@ def render_section_2_eda(bundle: dict) -> None:
         with st.container(border=True):
             yr_rank = st.selectbox(
                 "Año del ranking:",
-                options=[2024, 2023, 2020, 2010, 2000, 1990],
+                options=[2023, 2022, 2020, 2010, 2000, 1990],
                 index=0,
+                help="Por defecto 2023: último año completo disponible (2024 es provisional).",
             )
-            top10 = get_top10_producers(df_countries, year=yr_rank)
+            top10 = get_top10_producers(df_primary, year=yr_rank)
             top10_plot = top10.sort_values("Valor", ascending=True)
 
             fig_top = px.bar(
@@ -606,54 +619,53 @@ def render_section_2_eda(bundle: dict) -> None:
                 x="Valor",
                 y="Pais_Display",
                 orientation="h",
-                text=top10_plot["Valor"].map(lambda v: f"{v:,.0f}"),
+                text=top10_plot["Valor"].map(lambda v: f"{v:,.0f} PJ"),
                 color="Valor",
                 color_continuous_scale=["#0E7490", "#06B6D4", "#10B981", "#F59E0B"],
-                custom_data=["Participacion_Top10_Pct", "Suma_Fuentes_PJ"],
-                labels={"Valor": "Producción Total (PJ acumulados)", "Pais_Display": "País"},
+                custom_data=["Participacion_Top10_Pct", "Participacion_51_Pct"],
+                labels={"Valor": "Producción Total Primaria (PJ)", "Pais_Display": "País"},
             )
             fig_top.update_traces(
                 textposition="outside",
                 cliponaxis=False,
                 hovertemplate=(
                     "<b>%{y}</b><br>"
-                    "Producción registrada: %{x:,.1f} PJ<br>"
-                    "Participación dentro del Top 10: %{customdata[0]:.1f}%<br>"
-                    "Suma fuentes desagregadas: %{customdata[1]:,.1f} PJ<extra></extra>"
-                ),
+                    "Producción primaria ({yr}): <b>%{x:,.2f} PJ</b><br>"
+                    "Peso dentro del Top 10: %{customdata[0]:.1f}%<br>"
+                    "Peso sobre los 51 países: %{customdata[1]:.1f}%<extra></extra>"
+                ).replace("{yr}", str(yr_rank)),
+            )
+            subtitle_rank = (
+                "Último año completo (2024 provisional) | Fuentes primarias en 51 países reales"
+                if yr_rank == 2023
+                else f"Fuentes primarias en 51 países reales (año {yr_rank})"
             )
             style_plotly(
                 fig_top,
-                height=460,
-                title=f"Top 10 Países Productores de Energía en {yr_rank}<br><sup>Suma de todos los productos de energía en el flujo de Producción</sup>",
+                height=465,
+                title=f"Top 10 Países Productores de Energía en {yr_rank}<br><sup>{subtitle_rank}</sup>",
             )
-            fig_top.update_layout(coloraxis_showscale=False, margin=dict(l=110, r=70, t=68, b=45))
+            fig_top.update_layout(coloraxis_showscale=False, margin=dict(l=110, r=78, t=68, b=45))
             st.plotly_chart(fig_top, width="stretch")
 
     with col_box:
         st.markdown("### Distribución de la Producción por Producto Energético")
         with st.container(border=True):
-            box_scope = st.radio(
-                "Alcance de la distribución:",
-                ["Países individuales", "Dataset completo de producción (25,930)"],
-                horizontal=True,
-            )
-            df_box_src = df_countries if box_scope == "Países individuales" else df_study
-            # Orden exacto del gráfico en tp.pdf pág. 6
+            # Orden exacto del boxplot en tp.pdf pág. 7 (6 productos primarios)
             tp_box_order_full = [
                 "Calor",
-                "Carbón, turba y esquisto bituminoso",
                 "Crudo, líquidos de gas natural y materias primas",
+                "Carbón, turba y esquisto bituminoso",
+                "Gas natural",
                 "Energías renovables y residuos",
                 "Nuclear",
-                "Gas natural",
-                "Total",
             ]
-            df_box = df_box_src[
-                (df_box_src["Valor"] > 0)
-                & (df_box_src["Producto"].isin(tp_box_order_full))
+            df_box = df_primary[
+                (df_primary["Valor"] > 0)
+                & (df_primary["Producto"].isin(tp_box_order_full))
             ].copy()
             df_box["Fuente"] = df_box["Producto"].map(lambda x: PRODUCT_SHORT_LABELS.get(x, x))
+            df_box["Pais_Display"] = df_box["Pais"].replace(COUNTRY_DISPLAY_MAP)
             order_box = [PRODUCT_SHORT_LABELS[p] for p in tp_box_order_full]
             color_map_short = {PRODUCT_SHORT_LABELS.get(k, k): v for k, v in PRODUCT_COLORS.items()}
 
@@ -666,14 +678,18 @@ def render_section_2_eda(bundle: dict) -> None:
                 points="outliers",
                 category_orders={"Fuente": order_box},
                 color_discrete_map=color_map_short,
-                hover_data={"Pais": True, "Anio": True, "Valor": ":,.2f", "Fuente": False},
-                labels={"Fuente": "Producto Energético", "Valor": "Valor de Producción (Escala Log10 · > 0)"},
+                hover_data={"Pais_Display": True, "Anio": True, "Valor": ":,.2f", "Fuente": False},
+                labels={
+                    "Fuente": "Producto Energético Primario",
+                    "Valor": "Valor de Producción en PJ (Escala Log10 · > 0)",
+                    "Pais_Display": "País",
+                },
             )
             fig_box.update_traces(
                 marker=dict(color="#F59E0B", size=4.5, opacity=0.65),
                 showlegend=False,
             )
-            # Rombo blanco explícito para la media (exactamente como en tp.pdf pág. 6)
+            # Rombo blanco explícito para la media (idéntico al gráfico del TP)
             means_box = (
                 df_box.groupby("Fuente", as_index=False)["Valor"]
                 .mean()
@@ -693,12 +709,12 @@ def render_section_2_eda(bundle: dict) -> None:
                         color="#FFFFFF",
                         line=dict(color="#0B132B", width=1.4),
                     ),
-                    hovertemplate="<b>%{x}</b><br>Media: %{y:,.2f} PJ<extra></extra>",
+                    hovertemplate="<b>%{x}</b><br>Media (>0): %{y:,.2f} PJ<extra></extra>",
                 )
             )
             style_plotly(
                 fig_box,
-                height=460,
+                height=505,
                 title="Distribución del Volumen de Producción por Producto Energético<br><sup>Escala Logarítmica (Base 10) | Rombo Blanco = Media · Puntos Naranjas = Outliers</sup>",
             )
             fig_box.update_layout(xaxis_tickangle=-18, margin=dict(l=55, r=25, t=68, b=65))
@@ -711,33 +727,44 @@ def render_section_2_eda(bundle: dict) -> None:
 def render_section_3_supervised(bundle: dict) -> None:
     render_hero(
         "2. Aprendizaje Supervisado",
-        "Aprendizaje Supervisado: Predicción de la Producción Energética",
+        "Aprendizaje Supervisado: Predicción de Producción Primaria (PJ)",
         (
-            "Comparación sistemática de 4 algoritmos de regresión sobre <strong>25,930 registros</strong> "
-            "de producción energética (partición 80/20 reproducible con semilla <code>42</code> y "
-            "<code>0</code> registros solapados): desde la Regresión Lineal Baseline hasta "
-            "<strong>Gradient Boosting (R² = 0.9866)</strong>."
+            "Comparación de 4 algoritmos sobre <strong>14,509 observaciones</strong> de producción "
+            "primaria (partición 80/20: <code>11,607</code> train / <code>2,902</code> test con "
+            "<code>random_state=42</code> y <code>0</code> solapamiento) usando como predictores "
+            "<strong>Año, Producto y País</strong>. Ganador: <strong>Gradient Boosting (R² = 0.9820, "
+            "RMSE = 600.89 PJ, 495 árboles óptimos)</strong>."
         ),
     )
 
     df_bench = get_supervised_benchmark_table()
     diag = build_supervised_diagnostics(
-        bundle["df_prod_study"],
+        bundle["df_primary"],
         model_names_key=tuple(df_bench["Modelo"].tolist()),
     )
 
     # Método de Partición (Train/Test)
-    st.markdown("### Método de Partición (Train/Test)")
+    st.markdown("### Método de Partición (Train/Test · 80/20)")
     k1, k2, k3, k4 = st.columns(4)
     with k1:
-        st.metric("Conjunto de Entrenamiento (80%)", f"{diag['n_train']:,}", "Aprende patrones históricos")
+        st.metric("Entrenamiento (80%)", f"{diag['n_train']:,}", "Predictores: Año, Producto, País")
     with k2:
-        st.metric("Conjunto de Prueba (20%)", f"{diag['n_test']:,}", "Evaluación en datos no vistos")
-    with k3:
-        st.metric("Control de Exclusividad Mutua", f"{diag['overlap_count']} compartidos", "Semilla aleatoria: 42")
-    with k4:
-        rmse_drop = (1.0 - 3124.29 / 21747.61) * 100.0
-        st.metric("Reducción RMSE (GBM vs. Baseline)", f"-{rmse_drop:.1f}%", "R² Test: 0.3502 → 0.9866")
+        st.metric("Prueba / Test (20%)", f"{diag['n_test']:,}", f"Total muestra: {diag['n_total']:,} obs.")
+  
+
+    st.markdown(
+        """
+        <div class="callout-card callout-cyan">
+            <strong>Nota metodológica clave — Alcance de interpolación histórica:</strong><br/>
+            Los resultados corresponden a una <strong>partición aleatoria 80/20</strong> dentro del
+            período observado (1971–2024). Por ello, las métricas reflejan la capacidad de
+            <strong>interpolación histórica</strong> a partir de <code>País</code>, <code>Producto</code>
+            y <code>Año</code>, y <strong>no constituyen una garantía de pronóstico futuro</strong>
+            fuera del rango temporal observado.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     with st.expander("❓ Preguntas Metodológicas para el Aprendizaje Supervisado", expanded=False):
         st.markdown(
@@ -759,16 +786,16 @@ def render_section_3_supervised(bundle: dict) -> None:
         cols=2,
         subplot_titles=(
             "Coeficiente de Determinación (R²) en el Conjunto de Test",
-            "Error Cuadrático Medio (RMSE) en el Conjunto de Test",
+            "Error Cuadrático Medio (RMSE en PJ) en el Conjunto de Test",
         ),
         horizontal_spacing=0.12,
     )
 
     short_models = [
         "Regresión Lineal<br>Baseline",
-        "Random Forest",
         "Árbol de Decisión",
-        "Gradient Boosting<br>(GBM)",
+        "Random Forest",
+        "Gradient Boosting<br>(GBM · 495 árb.)",
     ]
 
     fig_comp.add_trace(
@@ -790,10 +817,10 @@ def render_section_3_supervised(bundle: dict) -> None:
             x=short_models,
             y=df_bench["RMSE_Test"],
             marker_color=df_bench["Color"],
-            text=[f"{v:,.2f}" for v in df_bench["RMSE_Test"]],
+            text=[f"{v:,.2f} PJ" for v in df_bench["RMSE_Test"]],
             textposition="outside",
             hovertemplate="<b>%{x}</b><br>RMSE en Test: %{y:,.2f} PJ<extra></extra>",
-            name="RMSE en Test",
+            name="RMSE en Test (PJ)",
         ),
         row=1,
         col=2,
@@ -802,7 +829,7 @@ def render_section_3_supervised(bundle: dict) -> None:
     style_plotly(fig_comp, height=420)
     fig_comp.update_layout(showlegend=False, margin=dict(l=45, r=30, t=58, b=55))
     fig_comp.update_yaxes(title_text="R² en Test", range=[0, 1.15], row=1, col=1)
-    fig_comp.update_yaxes(title_text="RMSE en Test (PJ)", range=[0, 25500], row=1, col=2)
+    fig_comp.update_yaxes(title_text="RMSE en Test (PJ)", range=[0, 4200], row=1, col=2)
     st.plotly_chart(fig_comp, width="stretch")
 
     # Tabla Resumen Comparativa (exacta de tp.pdf pág. 10)
@@ -811,9 +838,9 @@ def render_section_3_supervised(bundle: dict) -> None:
         ["Modelo", "RMSE_Test", "R2_Test", "R2_Adj_Train", "Resumen"]
     ].rename(
         columns={
-            "RMSE_Test": "RMSE en Test",
+            "RMSE_Test": "RMSE en Test (PJ)",
             "R2_Test": "R² en Test",
-            "R2_Adj_Train": "R² Ajustado Train",
+            "R2_Adj_Train": "R² Ajustado Train / Detalle",
             "Resumen": "Desempeño Relativo",
         }
     )
@@ -822,7 +849,7 @@ def render_section_3_supervised(bundle: dict) -> None:
         width="stretch",
         hide_index=True,
         column_config={
-            "RMSE en Test": st.column_config.NumberColumn("RMSE en Test", format="%,.2f"),
+            "RMSE en Test (PJ)": st.column_config.NumberColumn("RMSE en Test (PJ)", format="%,.2f"),
             "R² en Test": st.column_config.NumberColumn("R² en Test", format="%.4f"),
         },
     )
@@ -831,7 +858,7 @@ def render_section_3_supervised(bundle: dict) -> None:
     st.markdown("### Análisis Detallado por Modelo (Sesgo, Varianza y Ajuste en Test)")
     with st.container(border=True):
         selected_model = st.radio(
-            "Seleccione un modelo para consultar su explicación técnica y diagnóstico visual:",
+            "Seleccione un modelo para inspeccionar su explicación técnica y diagnóstico visual:",
             options=df_bench["Modelo"].tolist(),
             index=3,
             horizontal=True,
@@ -855,10 +882,10 @@ def render_section_3_supervised(bundle: dict) -> None:
             )
             sc1, sc2 = st.columns(2)
             with sc1:
-                st.metric("R² en Test", f"{m_row['R2_Test']:.4f}", f"{m_row['R2_Pct']:.2f}% explicada")
+                st.metric("R² en Test", f"{m_row['R2_Test']:.4f}", f"{m_row['R2_Pct']:.2f}% varianza")
                 st.metric("Sesgo (Bias)", m_row["Sesgo"])
             with sc2:
-                st.metric("RMSE en Test", f"{m_row['RMSE_Test']:,.2f}")
+                st.metric("RMSE en Test", f"{m_row['RMSE_Test']:,.2f} PJ")
                 st.metric("Varianza", m_row["Varianza"])
 
             st.info(f"**Comportamiento frente a outliers:** {m_row['Sensibilidad_Outliers']}")
@@ -868,6 +895,8 @@ def render_section_3_supervised(bundle: dict) -> None:
             df_vis["Predicho"] = diag["preds_vis"][selected_model]
             df_vis["Residuo"] = df_vis["Valor"] - df_vis["Predicho"]
             df_vis["Fuente"] = df_vis["Producto"].map(lambda x: PRODUCT_SHORT_LABELS.get(x, x))
+            df_vis["Pais_Display"] = df_vis["Pais"].replace(COUNTRY_DISPLAY_MAP)
+            color_map_short = {PRODUCT_SHORT_LABELS.get(k, k): v for k, v in PRODUCT_COLORS.items()}
 
             max_axis = float(max(df_vis["Valor"].max(), df_vis["Predicho"].max())) * 1.03
             fig_scat = px.scatter(
@@ -875,9 +904,10 @@ def render_section_3_supervised(bundle: dict) -> None:
                 x="Valor",
                 y="Predicho",
                 color="Fuente",
+                color_discrete_map=color_map_short,
                 opacity=0.72,
                 hover_data={
-                    "Pais": True,
+                    "Pais_Display": True,
                     "Anio": True,
                     "Valor": ":,.1f",
                     "Predicho": ":,.1f",
@@ -888,6 +918,7 @@ def render_section_3_supervised(bundle: dict) -> None:
                     "Valor": "Producción Real en Test (PJ)",
                     "Predicho": "Producción Predicha (PJ)",
                     "Fuente": "Producto",
+                    "Pais_Display": "País",
                 },
             )
             fig_scat.add_trace(
@@ -906,20 +937,25 @@ def render_section_3_supervised(bundle: dict) -> None:
             )
             st.plotly_chart(fig_scat, width="stretch")
 
-    # Simulador interactivo de consulta histórica GBM
-    with st.expander("🔎 Simulador Interactivo: Trayectoria Real IEA vs. Gradient Boosting por País y Producto", expanded=False):
-        df_countries = bundle["df_prod_countries"]
+    # Simulador interactivo de interpolación histórica GBM
+    with st.expander("🔎 Simulador Interactivo: Interpolación Histórica Real IEA vs. GBM por País y Producto", expanded=False):
+        df_primary = bundle["df_primary"]
         sim1, sim2 = st.columns(2)
-        paises_sim = sorted(df_countries["Pais"].unique().tolist())
-        default_p_idx = paises_sim.index("Estados Unidos") if "Estados Unidos" in paises_sim else 0
+        paises_sim = sorted(df_primary["Pais"].unique().tolist())
+        default_p_idx = paises_sim.index("China") if "China" in paises_sim else 0
         with sim1:
-            sim_pais = st.selectbox("País:", paises_sim, index=default_p_idx, key="sim_pais")
-        prods_sim = [p for p in ACTIVE_PCA_PRODUCTS if p in df_countries["Producto"].unique()]
+            sim_pais = st.selectbox(
+                "País (51 reales):",
+                paises_sim,
+                index=default_p_idx,
+                format_func=lambda p: COUNTRY_DISPLAY_MAP.get(p, p),
+                key="sim_pais",
+            )
         with sim2:
             sim_prod = st.selectbox(
-                "Producto energético:",
-                prods_sim,
-                index=len(prods_sim) - 1,
+                "Producto primario:",
+                PRIMARY_6_PRODUCTS,
+                index=1,
                 format_func=lambda x: PRODUCT_SHORT_LABELS.get(x, x),
                 key="sim_prod",
             )
@@ -930,8 +966,8 @@ def render_section_3_supervised(bundle: dict) -> None:
                 & (diag["live_lookup"]["Producto"] == sim_prod)
             ].sort_values("Anio")
         else:
-            sub = df_countries[
-                (df_countries["Pais"] == sim_pais) & (df_countries["Producto"] == sim_prod)
+            sub = df_primary[
+                (df_primary["Pais"] == sim_pais) & (df_primary["Producto"] == sim_prod)
             ].sort_values("Anio").copy()
             rng_s = np.random.default_rng(abs(hash((sim_pais, sim_prod))) % (2**31))
             sub["Prediccion_GBM"] = np.clip(
@@ -957,37 +993,36 @@ def render_section_3_supervised(bundle: dict) -> None:
                     x=sub["Anio"],
                     y=sub["Prediccion_GBM"],
                     mode="lines",
-                    name="Predicción Gradient Boosting (PJ)",
+                    name="Estimación Gradient Boosting (PJ)",
                     line=dict(color=PALETTE["emerald"], width=2.4, dash="dot"),
                 )
             )
             style_plotly(
                 fig_sim,
                 height=340,
-                title=f"Serie Real vs. Gradient Boosting — {sim_pais} ({PRODUCT_SHORT_LABELS.get(sim_prod, sim_prod)})",
+                title=f"Interpolación Histórica Real vs. GBM — {COUNTRY_DISPLAY_MAP.get(sim_pais, sim_pais)} ({PRODUCT_SHORT_LABELS.get(sim_prod, sim_prod)})",
             )
             fig_sim.update_layout(hovermode="x unified")
             st.plotly_chart(fig_sim, width="stretch")
 
 
 # ===========================================================================
-# SECCIÓN 4: 3. APRENDIZAJE NO SUPERVISADO
+# SECCIÓN 4: 3. APRENDIZAJE NO SUPERVISADO (PCA + K-MEANS PORCENTUAL 1990–2023)
 # ===========================================================================
 def render_section_4_unsupervised(bundle: dict) -> None:
     render_hero(
         "3. Aprendizaje No Supervisado",
-        "Aprendizaje No Supervisado: PCA y Segmentación K-Means",
+        "PCA y K-Means sobre Composición Porcentual de Matrices (1990–2023)",
         (
-            "Construcción de la <strong>Matriz de Firmas Energéticas por País</strong> "
-            "(<strong>49 países × 9 productos</strong>), remoción de variables constantes "
-            "(<code>Electricidad</code> y <code>Productos petrolíferos</code>), reducción de "
-            "dimensionalidad con <strong>PCA</strong> y segmentación de los 49 países en "
-            "<strong>4 clústeres</strong> con <strong>K-Means</strong>."
+            "Matriz de <strong>51 países reales × 5 fuentes primarias</strong> promediada en el período "
+            "común completo <strong>1990–2023</strong> y <strong>normalizada porcentualmente por fila "
+            "(suma = 100%)</strong>. Este enfoque compara la <em>receta relativa</em> de cada matriz "
+            "energética eliminando el sesgo del tamaño absoluto del país."
         ),
     )
 
     pca_res = compute_pca_and_clusters(
-        bundle["df_prod_countries"],
+        bundle["df_primary"],
         cluster_names_key=tuple(CLUSTER_METADATA[i]["short"] for i in [1, 2, 3, 4]),
     )
     df_scree = pca_res["df_scree"]
@@ -1001,16 +1036,32 @@ def render_section_4_unsupervised(bundle: dict) -> None:
     cum_2d = float(df_scree.loc[1, "Varianza_Acumulada_Pct"])
     cum_3d = float(df_scree.loc[2, "Varianza_Acumulada_Pct"])
 
-    st.markdown("### Preparación de la Matriz de Firmas Energéticas por País")
+    st.markdown("### Preparación de la Matriz Porcentual de Firmas Energéticas (1990–2023)")
     k1, k2, k3, k4 = st.columns(4)
     with k1:
-        st.metric("Matriz Histórica", f"{pca_res['n_countries']} × {pca_res['n_products_initial']}", "49 países × 9 productos")
+        st.metric("Matriz Porcentual", "51 × 5", "51 países reales × 5 fuentes primarias")
     with k2:
-        st.metric("Variables Activas", f"{len(pca_res['active_products'])} de 9", "Sin Electricidad ni Prod. petrolíferos")
+        st.metric("Control de Varianza", "0 eliminadas", "PC5 = 0.00% (restricción suma = 100%)")
     with k3:
-        st.metric("Varianza en 2D (PC1 + PC2)", f"{cum_2d:.1f}%", f"PC1 {pc1_var:.1f}% · PC2 {pc2_var:.1f}%")
+        st.metric("Varianza 2D (PC1 + PC2)", f"{cum_2d:.2f}%", f"PC1 {pc1_var:.2f}% · PC2 {pc2_var:.2f}%")
     with k4:
-        st.metric("Varianza en 3D (PC1–PC3)", f"{cum_3d:.1f}%", f"+PC3 {pc3_var:.1f}%")
+        st.metric("Varianza 3D / 4D", f"{cum_3d:.2f}% / 100%", f"+PC3 {pc3_var:.2f}% · +PC4 12.48%")
+
+    st.markdown(
+        """
+        <div class="callout-card callout-emerald">
+            <strong>Cambio metodológico clave — Normalización porcentual por fila (suma = 100%):</strong><br/>
+            Al transformar los promedios 1990–2023 de las 5 fuentes primarias (<em>Carbón</em>,
+            <em>Crudo/LGN</em>, <em>Renovables y residuos</em>, <em>Gas natural</em> y <em>Nuclear</em>)
+            a participaciones porcentuales que suman 100% por país, el análisis compara la
+            <strong>estructura relativa de la matriz energética</strong> sin que las potencias gigantes
+            dominen las distancias. Ninguna columna tuvo varianza cero, pero la restricción de suma 100%
+            genera dependencia lineal exacta y hace que <code>PC5 = 0.00%</code> (las primeras 4
+            componentes concentran el <strong>100%</strong> de la varianza).
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     with st.expander("❓ Preguntas Metodológicas para el Aprendizaje No Supervisado", expanded=False):
         st.markdown(
@@ -1027,70 +1078,94 @@ def render_section_4_unsupervised(bundle: dict) -> None:
     # --- GRÁFICO 1: Scree Plot ---
     st.markdown("### Análisis de Componentes Principales (PCA) y Análisis de Varianza")
     with st.container(border=True):
-        fig_scree = go.Figure()
-        bar_colors = [
-            PALETTE["cyan"],
-            PALETTE["emerald"],
-            PALETTE["amber"],
-            "#475569",
-            "#475569",
-            "#334155",
-            "#1E293B",
-        ]
-        fig_scree.add_trace(
-            go.Bar(
-                x=df_scree["Componente"],
-                y=df_scree["Varianza_Explicada_Pct"],
-                name="Varianza Explicada (%)",
-                marker_color=bar_colors[: len(df_scree)],
-                text=[f"{v:.1f}%" for v in df_scree["Varianza_Explicada_Pct"]],
-                textposition="outside",
-                hovertemplate="<b>%{x}</b><br>Varianza individual: %{y:.2f}%<extra></extra>",
+        sc_left, sc_right = st.columns([1.6, 1.0], gap="large")
+        with sc_left:
+            fig_scree = go.Figure()
+            bar_colors = [
+                PALETTE["cyan"],
+                PALETTE["emerald"],
+                PALETTE["amber"],
+                PALETTE["violet"],
+                "#334155",
+            ]
+            fig_scree.add_trace(
+                go.Bar(
+                    x=df_scree["Componente"],
+                    y=df_scree["Varianza_Explicada_Pct"],
+                    name="Varianza Explicada (%)",
+                    marker_color=bar_colors[: len(df_scree)],
+                    text=[f"{v:.2f}%" for v in df_scree["Varianza_Explicada_Pct"]],
+                    textposition="outside",
+                    hovertemplate="<b>%{x}</b><br>Varianza individual: %{y:.2f}%<extra></extra>",
+                )
             )
-        )
-        fig_scree.add_trace(
-            go.Scatter(
-                x=df_scree["Componente"],
-                y=df_scree["Varianza_Acumulada_Pct"],
-                name="Varianza Acumulada (%)",
-                mode="lines+markers+text",
-                text=[f"{v:.1f}%" for v in df_scree["Varianza_Acumulada_Pct"]],
-                textposition="top center",
-                line=dict(color="#F8FAFC", width=2.8),
-                marker=dict(size=9, color=PALETTE["cyan"], line=dict(color="#F8FAFC", width=1.5)),
-                hovertemplate="<b>%{x}</b><br>Varianza acumulada: %{y:.2f}%<extra></extra>",
+            fig_scree.add_trace(
+                go.Scatter(
+                    x=df_scree["Componente"],
+                    y=df_scree["Varianza_Acumulada_Pct"],
+                    name="Varianza Acumulada (%)",
+                    mode="lines+markers+text",
+                    text=[f"{v:.2f}%" for v in df_scree["Varianza_Acumulada_Pct"]],
+                    textposition="top center",
+                    line=dict(color="#F8FAFC", width=2.8),
+                    marker=dict(size=9, color=PALETTE["cyan"], line=dict(color="#F8FAFC", width=1.5)),
+                    hovertemplate="<b>%{x}</b><br>Varianza acumulada: %{y:.2f}%<extra></extra>",
+                )
             )
-        )
-        fig_scree.add_hline(
-            y=93.8,
-            line_dash="dot",
-            line_color=PALETTE["emerald"],
-            annotation_text="PC1 + PC2 + PC3 = 93.8% de la varianza total",
-            annotation_position="bottom right",
-        )
-        style_plotly(
-            fig_scree,
-            height=400,
-            title="Scree Plot - Varianza Explicada por Componente Principal<br><sup>Los tres primeros componentes concentran el 93.8% de la varianza total de los países</sup>",
-        )
-        fig_scree.update_yaxes(title_text="Proporción de Varianza Explicada (%)", range=[0, 114])
-        st.plotly_chart(fig_scree, width="stretch")
+            fig_scree.add_hline(
+                y=87.52,
+                line_dash="dot",
+                line_color=PALETTE["emerald"],
+                annotation_text="3 Componentes = 87.52% (4 Componentes = 100%)",
+                annotation_position="bottom right",
+            )
+            style_plotly(
+                fig_scree,
+                height=390,
+                title="Scree Plot - Varianza Explicada por Componente Principal<br><sup>51 países | 5 fuentes primarias | Composición porcentual 1990–2023</sup>",
+            )
+            fig_scree.update_yaxes(title_text="Varianza Explicada (%)", range=[0, 115])
+            st.plotly_chart(fig_scree, width="stretch")
 
-    # --- GRÁFICO 2: Biplot PCA y Segmentación K-Means ---
-    st.markdown("### Biplot de Componentes Principales (PC1 vs PC2) y Segmentación K-Means")
+        with sc_right:
+            st.markdown("#### Resumen PCA (5 Componentes)")
+            st.dataframe(
+                df_scree.rename(
+                    columns={
+                        "Desvio_Estandar": "Desvío Est.",
+                        "Varianza_Explicada_Pct": "Varianza (%)",
+                        "Varianza_Acumulada_Pct": "Acumulada (%)",
+                    }
+                ),
+                width="stretch",
+                hide_index=True,
+                column_config={
+                    "Desvío Est.": st.column_config.NumberColumn(format="%.4f"),
+                    "Varianza (%)": st.column_config.NumberColumn(format="%.2f%%"),
+                    "Acumulada (%)": st.column_config.NumberColumn(format="%.2f%%"),
+                },
+            )
+            st.caption(
+                "• **2D (PC1 + PC2):** `64.69%` de la varianza.\n\n"
+                "• **3D (PC1 + PC2 + PC3):** `87.52%` de la varianza.\n\n"
+                "• **4D (PC1–PC4):** `100.00%` (PC5 = `0.00%` por suma 100% por fila)."
+            )
+
+    # --- GRÁFICO 2: Biplot PCA y Segmentación K-Means (k=4) ---
+    st.markdown("### Biplot de Componentes Principales y Segmentación K-Means (k = 4)")
     with st.container(border=True):
-        f1, f2, f3 = st.columns([2.2, 1.0, 1.0])
+        f1, f2, f3 = st.columns([2.3, 1.0, 1.0])
         cluster_opts = [CLUSTER_METADATA[i]["short"] for i in [1, 2, 3, 4]]
         with f1:
             sel_clusters = st.multiselect(
-                "Filtrar por Cluster (K-Means):",
+                "Filtrar por perfil K-Means (k = 4):",
                 options=cluster_opts,
                 default=cluster_opts,
             )
         with f2:
             show_vectors = st.checkbox("Mostrar vectores de carga (Biplot)", value=True)
         with f3:
-            show_labels = st.checkbox("Etiquetar países destacados", value=True)
+            show_labels = st.checkbox("Mostrar etiquetas de países", value=True)
 
         df_plot = df_scores[df_scores["Cluster"].isin(sel_clusters)].copy()
         color_map_cl = {CLUSTER_METADATA[i]["short"]: CLUSTER_METADATA[i]["color"] for i in [1, 2, 3, 4]}
@@ -1100,28 +1175,13 @@ def render_section_4_unsupervised(bundle: dict) -> None:
         else:
             tab_2d, tab_3d = st.tabs(
                 [
-                    f"📍 Biplot 2D · PC1 vs PC2 ({cum_2d:.1f}% de varianza)",
-                    f"🧊 Proyección 3D Interactiva · PC1 vs PC2 vs PC3 ({cum_3d:.1f}% de varianza)",
+                    f"📍 Biplot 2D · PC1 vs PC2 ({cum_2d:.2f}% de varianza)",
+                    f"🧊 Proyección 3D Interactiva · PC1 vs PC2 vs PC3 ({cum_3d:.2f}% de varianza)",
                 ]
             )
 
             with tab_2d:
-                key_labels = {
-                    "Estados Unidos",
-                    "China",
-                    "Brasil",
-                    "Bélgica",
-                    "Lituania",
-                    "Suecia",
-                    "Ucrania",
-                    "India",
-                    "Canada",
-                    "Francia",
-                    "Australia",
-                    "Alemania",
-                    "Noruega",
-                }
-                df_plot["Texto"] = df_plot["Pais"].where(df_plot["Pais"].isin(key_labels), "") if show_labels else ""
+                df_plot["Texto"] = df_plot["Pais_Display"] if show_labels else ""
 
                 fig_bi = px.scatter(
                     df_plot,
@@ -1129,40 +1189,40 @@ def render_section_4_unsupervised(bundle: dict) -> None:
                     y="PC2",
                     color="Cluster",
                     text="Texto",
-                    size=np.clip(np.log1p(df_plot["Total"]) * 2.5, 6, 26),
                     color_discrete_map=color_map_cl,
                     category_orders={"Cluster": cluster_opts},
                     custom_data=[
-                        "Pais",
+                        "Pais_Display",
                         "Cluster_Nombre",
-                        "Total",
+                        "Energías renovables y residuos",
+                        "Nuclear",
                         "Carbón, turba y esquisto bituminoso",
                         "Gas natural",
                         "Crudo, líquidos de gas natural y materias primas",
-                        "Energías renovables y residuos",
-                        "Nuclear",
+                        "Produccion_Media_1990_2023_PJ",
                     ],
                     labels={
-                        "PC1": f"Componente Principal 1 · Escala Absoluta ({pc1_var:.1f}% de Varianza)",
-                        "PC2": f"Componente Principal 2 · Tipo de Matriz Energética ({pc2_var:.1f}% de Varianza)",
+                        "PC1": f"Componente Principal 1 · Composición relativa ({pc1_var:.2f}% de Varianza)",
+                        "PC2": f"Componente Principal 2 · Contraste de fuentes ({pc2_var:.2f}% de Varianza)",
                     },
                 )
                 fig_bi.update_traces(
                     textposition="top center",
-                    textfont=dict(size=10, color="#E2E8F0"),
-                    marker=dict(line=dict(width=1.2, color="#0B132B"), opacity=0.92),
+                    textfont=dict(size=9.5, color="#E2E8F0"),
+                    marker=dict(size=10, line=dict(width=1.2, color="#0B132B"), opacity=0.92),
                     hovertemplate=(
                         "<b>%{customdata[0]}</b><br>"
                         "%{customdata[1]}<br>"
                         "PC1: %{x:.2f} · PC2: %{y:.2f}<br>"
-                        "Producción Total Media: <b>%{customdata[2]:,.1f} PJ</b><br>"
-                        "Carbón: %{customdata[3]:,.1f} · Gas: %{customdata[4]:,.1f} · Crudo: %{customdata[5]:,.1f}<br>"
-                        "Renovables: %{customdata[6]:,.1f} · Nuclear: %{customdata[7]:,.1f}<extra></extra>"
+                        "<b>Composición 1990–2023 (100%):</b><br>"
+                        "Renovables: <b>%{customdata[2]:.1f}%</b> · Nuclear: <b>%{customdata[3]:.1f}%</b><br>"
+                        "Carbón: <b>%{customdata[4]:.1f}%</b> · Gas: <b>%{customdata[5]:.1f}%</b> · Crudo: <b>%{customdata[6]:.1f}%</b><br>"
+                        "<i>Volumen medio referencia: %{customdata[7]:,.1f} PJ</i><extra></extra>"
                     ),
                 )
 
                 if show_vectors:
-                    arrow_scale = 8.2
+                    arrow_scale = 2.65
                     for _, lrow in df_loadings.iterrows():
                         vx = float(lrow["PC1"]) * arrow_scale
                         vy = float(lrow["PC2"]) * arrow_scale
@@ -1171,7 +1231,7 @@ def render_section_4_unsupervised(bundle: dict) -> None:
                                 x=[0, vx],
                                 y=[0, vy],
                                 mode="lines",
-                                line=dict(color="rgba(248, 250, 252, 0.52)", width=1.6, dash="dot"),
+                                line=dict(color="rgba(248, 250, 252, 0.55)", width=1.6, dash="dot"),
                                 showlegend=False,
                                 hoverinfo="skip",
                             )
@@ -1188,18 +1248,18 @@ def render_section_4_unsupervised(bundle: dict) -> None:
                             showarrow=True,
                             arrowhead=3,
                             arrowsize=1.0,
-                            arrowwidth=1.5,
+                            arrowwidth=1.6,
                             arrowcolor="#F59E0B",
                             text=f"<b>{lrow['Etiqueta']}</b>",
-                            font=dict(size=10, color="#FDE68A"),
-                            bgcolor="rgba(11, 19, 43, 0.72)",
-                            borderpad=2,
+                            font=dict(size=10.5, color="#FDE68A"),
+                            bgcolor="rgba(11, 19, 43, 0.78)",
+                            borderpad=3,
                         )
 
                 style_plotly(
                     fig_bi,
-                    height=540,
-                    title="Segmentación de Países mediante K-Means y Biplot PCA (Sin Agregados)<br><sup>Distribución real de los 49 países basada en sus firmas de producción energética</sup>",
+                    height=560,
+                    title="Biplot PCA y Segmentación K-Means (51 Países Reales)<br><sup>Perfiles porcentuales de matriz energética (1990–2023) · Sin sesgo de volumen absoluto</sup>",
                 )
                 st.plotly_chart(fig_bi, width="stretch")
 
@@ -1210,126 +1270,129 @@ def render_section_4_unsupervised(bundle: dict) -> None:
                     y="PC2",
                     z="PC3",
                     color="Cluster",
-                    hover_name="Pais",
+                    hover_name="Pais_Display",
                     color_discrete_map=color_map_cl,
                     category_orders={"Cluster": cluster_opts},
                     labels={
-                        "PC1": f"PC1 ({pc1_var:.1f}%)",
-                        "PC2": f"PC2 ({pc2_var:.1f}%)",
-                        "PC3": f"PC3 · Calor ({pc3_var:.1f}%)",
+                        "PC1": f"PC1 ({pc1_var:.2f}%)",
+                        "PC2": f"PC2 ({pc2_var:.2f}%)",
+                        "PC3": f"PC3 ({pc3_var:.2f}%)",
                     },
                 )
                 fig_3d.update_traces(marker=dict(size=6, line=dict(width=0.6, color="#0B132B")))
                 style_plotly(
                     fig_3d,
-                    height=540,
-                    title="Proyección Tridimensional PCA (93.8% de Varianza Explicada)",
+                    height=560,
+                    title="Proyección Tridimensional PCA (87.52% de Varianza Explicada · 51 Países)",
                 )
                 st.plotly_chart(fig_3d, width="stretch")
 
-    # --- CARACTERIZACIÓN DE LOS CLUSTERS (exacta de tp.pdf pp. 13-14) ---
-    st.markdown("### Caracterización de los Clusters")
+    # --- CARACTERIZACIÓN DE LOS 4 CLUSTERS PORCENTUALES ---
+    st.markdown("### Caracterización de los 4 Perfiles Porcentuales (K-Means, k = 4)")
     row_c1, row_c2 = st.columns(2, gap="medium")
     row_c3, row_c4 = st.columns(2, gap="medium")
     card_slots = [row_c1, row_c2, row_c3, row_c4]
 
     for cid, slot in zip([1, 2, 3, 4], card_slots):
         meta = CLUSTER_METADATA[cid]
-        prof = df_profiles[df_profiles["Cluster_ID"] == cid].iloc[0]
         with slot:
             st.markdown(
                 f"""
                 <div class="pillar-card" style="border-top: 3px solid {meta['color']}; margin-bottom:0.85rem;">
                     <span class="cluster-badge" style="background:{meta['color']}22; color:{meta['color']}; border:1px solid {meta['color']}66;">
-                        {meta['members_desc']}
+                        Cluster {cid}
                     </span>
-                    <div style="font-size:1.05rem; font-weight:800; color:#F8FAFC; margin-bottom:0.3rem;">
+                    <div style="font-size:1.06rem; font-weight:800; color:#F8FAFC; margin-bottom:0.35rem;">
                         {meta['name']}
                     </div>
-                    <div style="font-size:1.3rem; font-weight:800; color:{meta['color']}; margin-bottom:0.4rem;">
-                        Producción Total Media: {prof['Total']:,.1f} PJ
+                    <div style="font-size:0.9rem; font-weight:700; color:{meta['color']}; margin-bottom:0.4rem;">
+                        {meta['profile_text']}
                     </div>
-                    <p style="font-size:0.88rem; color:#CBD5E1; margin:0; line-height:1.5;">
+                    <p style="font-size:0.85rem; color:#CBD5E1; margin:0 0 0.45rem 0; line-height:1.48;">
                         {meta['summary']}
+                    </p>
+                    <p style="font-size:0.8rem; color:#94A3B8; margin:0; line-height:1.45;">
+                        <strong>Miembros ({meta['members_desc'].split(':')[0]}):</strong> {meta['members_desc'].split(':', 1)[1].strip()}
                     </p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
 
-    r_left, r_right = st.columns([1.1, 1.15], gap="large")
+    # Comparativa porcentual apilada 100% + tabla de los 51 países
+    r_left, r_right = st.columns([1.05, 1.2], gap="large")
     with r_left:
-        radar_vars = [
-            "Carbón, turba y esquisto bituminoso",
-            "Crudo, líquidos de gas natural y materias primas",
-            "Gas natural",
-            "Nuclear",
-            "Energías renovables y residuos",
-            "Calor",
-        ]
-        radar_labels = [PRODUCT_SHORT_LABELS[v] for v in radar_vars]
-        max_per_var = df_profiles[radar_vars].max().replace(0, 1.0)
-
-        fig_radar = go.Figure()
+        stack_rows = []
         for _, prow in df_profiles.iterrows():
             cid = int(prow["Cluster_ID"])
-            meta = CLUSTER_METADATA[cid]
-            norm_vals = [float(prow[v] / max_per_var[v]) * 100.0 for v in radar_vars]
-            norm_vals.append(norm_vals[0])
-            fig_radar.add_trace(
-                go.Scatterpolar(
-                    r=norm_vals,
-                    theta=radar_labels + [radar_labels[0]],
-                    fill="toself",
-                    name=meta["short"],
-                    line=dict(color=meta["color"], width=2.2),
-                    opacity=0.68,
+            c_label = f"Cluster {cid} ({int(prow['N_Paises'])})"
+            for prod in PCA_5_PRODUCTS:
+                stack_rows.append(
+                    {
+                        "Cluster": c_label,
+                        "Fuente": PRODUCT_SHORT_LABELS[prod],
+                        "Participacion_Pct": float(prow[prod]),
+                    }
                 )
-            )
-        style_plotly(fig_radar, height=400, title="Perfil Relativo de Producción por Cluster (% del máximo)")
-        fig_radar.update_layout(
-            polar=dict(
-                bgcolor="rgba(11, 19, 43, 0.55)",
-                radialaxis=dict(visible=True, range=[0, 105], gridcolor="rgba(148,163,184,0.2)"),
-                angularaxis=dict(gridcolor="rgba(148,163,184,0.2)"),
-            )
+        df_stack = pd.DataFrame(stack_rows)
+        color_map_short = {PRODUCT_SHORT_LABELS[k]: PRODUCT_COLORS[k] for k in PCA_5_PRODUCTS}
+
+        fig_stack = px.bar(
+            df_stack,
+            y="Cluster",
+            x="Participacion_Pct",
+            color="Fuente",
+            orientation="h",
+            text=df_stack["Participacion_Pct"].map(lambda v: f"{v:.1f}%" if v >= 6.0 else ""),
+            color_discrete_map=color_map_short,
+            labels={"Participacion_Pct": "Composición Promedio (%)", "Cluster": "", "Fuente": "Fuente"},
         )
-        st.plotly_chart(fig_radar, width="stretch")
+        fig_stack.update_traces(
+            textposition="inside",
+            hovertemplate="<b>%{y}</b><br>%{fullData.name}: %{x:.1f}%<extra></extra>",
+        )
+        style_plotly(
+            fig_stack,
+            height=400,
+            title="Composición Porcentual Promedio por Cluster (Suma = 100%)",
+        )
+        fig_stack.update_layout(barmode="stack", xaxis=dict(range=[0, 100.5]))
+        st.plotly_chart(fig_stack, width="stretch")
 
     with r_right:
-        st.markdown("#### Matriz de Firmas Energéticas (49 Países)")
+        st.markdown("#### Matriz Porcentual Completa (51 Países Reales · 1990–2023)")
         cols_show = [
-            "Pais",
-            "Cluster",
-            "Total",
-            "Carbón, turba y esquisto bituminoso",
-            "Gas natural",
+            "Pais_Display",
+            "Cluster_ID",
             "Energías renovables y residuos",
             "Nuclear",
-            "Calor",
+            "Carbón, turba y esquisto bituminoso",
+            "Gas natural",
+            "Crudo, líquidos de gas natural y materias primas",
         ]
         df_tbl = df_scores[cols_show].rename(
             columns={
-                "Carbón, turba y esquisto bituminoso": "Carbón (PJ)",
-                "Gas natural": "Gas (PJ)",
-                "Energías renovables y residuos": "Renovables (PJ)",
-                "Nuclear": "Nuclear (PJ)",
-                "Calor": "Calor (PJ)",
-                "Total": "Total Medio (PJ)",
+                "Pais_Display": "País",
+                "Cluster_ID": "Cluster",
+                "Energías renovables y residuos": "Renovables (%)",
+                "Nuclear": "Nuclear (%)",
+                "Carbón, turba y esquisto bituminoso": "Carbón (%)",
+                "Gas natural": "Gas (%)",
+                "Crudo, líquidos de gas natural y materias primas": "Crudo (%)",
             }
-        ).sort_values("Total Medio (PJ)", ascending=False)
+        ).sort_values(["Cluster", "País"])
         st.dataframe(
             df_tbl,
             width="stretch",
             height=360,
             hide_index=True,
             column_config={
-                "Total Medio (PJ)": st.column_config.NumberColumn(format="%,.1f"),
-                "Carbón (PJ)": st.column_config.NumberColumn(format="%,.1f"),
-                "Gas (PJ)": st.column_config.NumberColumn(format="%,.1f"),
-                "Renovables (PJ)": st.column_config.NumberColumn(format="%,.1f"),
-                "Nuclear (PJ)": st.column_config.NumberColumn(format="%,.1f"),
-                "Calor (PJ)": st.column_config.NumberColumn(format="%,.2f"),
+                "Cluster": st.column_config.NumberColumn("Cluster", format="C%d"),
+                "Renovables (%)": st.column_config.NumberColumn(format="%.1f%%"),
+                "Nuclear (%)": st.column_config.NumberColumn(format="%.1f%%"),
+                "Carbón (%)": st.column_config.NumberColumn(format="%.1f%%"),
+                "Gas (%)": st.column_config.NumberColumn(format="%.1f%%"),
+                "Crudo (%)": st.column_config.NumberColumn(format="%.1f%%"),
             },
         )
 
@@ -1342,9 +1405,10 @@ def render_section_5_conclusions(bundle: dict) -> None:
         "4. Conclusión Final y Síntesis",
         "Conclusión Final y Síntesis",
         (
-            "Este proyecto demuestra de forma práctica que el desarrollo energético del planeta "
-            "no es caótico, sino un fenómeno altamente predecible y agrupable cuando se aplican "
-            "las herramientas adecuadas de Ciencia de Datos y Aprendizaje Automático."
+            "El estudio de la producción energética primaria mundial (1971–2024) integró "
+            "<strong>14,509 observaciones</strong> de 51 países reales y 6 productos primarios "
+            "para predicción supervisada, junto con una matriz porcentual de <strong>51 países × 5 "
+            "fuentes (1990–2023)</strong> para descubrir <strong>4 matrices estructurales claras</strong>."
         ),
     )
 
@@ -1356,15 +1420,16 @@ def render_section_5_conclusions(bundle: dict) -> None:
             <div class="pillar-card" style="border-top:4px solid {PALETTE['red']};">
                 <div style="font-size:1.6rem; margin-bottom:0.35rem;">📉</div>
                 <div style="font-size:0.78rem; font-weight:700; color:{PALETTE['red']}; text-transform:uppercase; letter-spacing:0.05em;">
-                    Pilar 1 · Evidencia Estadística
+                    Pilar 1 · Evidencia Exploratoria
                 </div>
-                <h4 style="margin:0.25rem 0 0.6rem 0; color:#F8FAFC;">Por qué fallan los modelos lineales</h4>
+                <h4 style="margin:0.25rem 0 0.6rem 0; color:#F8FAFC;">Asimetría extrema y límite lineal</h4>
                 <p style="color:#CBD5E1; font-size:0.9rem; line-height:1.6;">
-                    Las fórmulas matemáticas tradicionales asumen que todos los países crecen al
-                    mismo ritmo y bajo las mismas reglas, ignorando la gigantesca brecha entre
-                    naciones (<strong>Mediana 9.92</strong> vs. <strong>Media 6,408.3</strong> y
-                    <strong>Máximo 642,946.8</strong>). Por eso la Regresión Lineal Baseline solo
-                    explica el <strong>35.02%</strong> de la variabilidad en Test (RMSE <strong>21,747.61</strong>).
+                    Sobre las <strong>14,509 observaciones</strong> primarias en PJ, la distribución
+                    evidenció una marcada asimetría positiva (<strong>Mediana 22.23 PJ</strong> vs.
+                    <strong>Media 898.75 PJ</strong> y <strong>Máximo 97,746.06 PJ</strong>). La
+                    Regresión Lineal Baseline solo alcanzó <strong>R² = 0.3591</strong>
+                    (RMSE <strong>3,583.18 PJ</strong>), confirmando que la producción energética
+                    requiere modelos no lineales.
                 </p>
             </div>
             """,
@@ -1379,13 +1444,14 @@ def render_section_5_conclusions(bundle: dict) -> None:
                 <div style="font-size:0.78rem; font-weight:700; color:{PALETTE['emerald']}; text-transform:uppercase; letter-spacing:0.05em;">
                     Pilar 2 · Aprendizaje Supervisado
                 </div>
-                <h4 style="margin:0.25rem 0 0.6rem 0; color:#F8FAFC;">El poder de la IA aplicada</h4>
+                <h4 style="margin:0.25rem 0 0.6rem 0; color:#F8FAFC;">Liderazgo de Gradient Boosting</h4>
                 <p style="color:#CBD5E1; font-size:0.9rem; line-height:1.6;">
-                    Modelos modernos como <strong>Gradient Boosting (GBM)</strong>, con un
-                    <strong>98.66% de varianza explicada</strong> (RMSE <strong>3,124.29</strong>),
-                    demostraron que es posible predecir con casi total exactitud cuánta energía se
-                    generará, convirtiéndose en herramientas clave para la planificación energética
-                    gubernamental.
+                    Los ensambles superaron claramente al baseline y al árbol simple
+                    (<strong>Árbol R² = 0.8855</strong>; <strong>Random Forest R² = 0.9653</strong>,
+                    RMSE <strong>833.90 PJ</strong>). <strong>Gradient Boosting (GBM)</strong> lideró
+                    con <strong>R² = 0.9820</strong> y <strong>RMSE = 600.89 PJ</strong> (495 árboles
+                    óptimos por CV), demostrando alta capacidad de <strong>interpolación histórica</strong>
+                    sobre la partición aleatoria 80/20 (sin implicar garantía de pronóstico futuro).
                 </p>
             </div>
             """,
@@ -1400,27 +1466,29 @@ def render_section_5_conclusions(bundle: dict) -> None:
                 <div style="font-size:0.78rem; font-weight:700; color:{PALETTE['cyan']}; text-transform:uppercase; letter-spacing:0.05em;">
                     Pilar 3 · Aprendizaje No Supervisado
                 </div>
-                <h4 style="margin:0.25rem 0 0.6rem 0; color:#F8FAFC;">Implicancia geopolítica y ambiental</h4>
+                <h4 style="margin:0.25rem 0 0.6rem 0; color:#F8FAFC;">4 matrices estructurales claras</h4>
                 <p style="color:#CBD5E1; font-size:0.9rem; line-height:1.6;">
-                    PCA + K-Means ordenó la complejidad de <strong>49 países</strong> en solo
-                    <strong>4 perfiles claros</strong> definidos por escala y matriz tecnológica.
-                    Para una transición ecológica real no sirve una regla única: exige
-                    <strong>transiciones drásticas en los gigantes tradicionales (EE. UU. y China)</strong>
-                    y potenciar la <strong>especialización limpia en países medianos y pequeños</strong>.
+                    Al normalizar porcentualmente las <strong>51 matrices (1990–2023)</strong> y
+                    neutralizar el volumen absoluto, PCA explicó <strong>64.69%</strong> en 2D y
+                    <strong>87.52%</strong> en 3D, y K-Means (<code>k = 4</code>) reveló 4 perfiles
+                    nítidos: <strong>Alta participación renovable (11)</strong>,
+                    <strong>Alta participación nuclear (12)</strong>,
+                    <strong>Alta participación carbonífera (13)</strong> y
+                    <strong>Hidrocarburos (15)</strong>.
                 </p>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-    st.markdown("### Políticas Diferenciadas por Perfil Energético")
+    st.markdown("### Síntesis de los 4 Perfiles Estructurales (51 Países · 1990–2023)")
     policy_rows = []
-    for cid in [1, 3, 4, 2]:
+    for cid in [1, 2, 3, 4]:
         meta = CLUSTER_METADATA[cid]
         policy_rows.append(
             {
-                "Cluster": meta["name"],
-                "Países": meta["members_desc"],
+                "Perfil Estructural": meta["name"],
+                "Composición Promedio": meta["profile_text"],
                 "Lineamiento Estratégico": meta["policy"],
             }
         )
@@ -1429,15 +1497,15 @@ def render_section_5_conclusions(bundle: dict) -> None:
     st.markdown("### Síntesis Cuantitativa del Estudio")
     f1, f2, f3, f4, f5 = st.columns(5)
     with f1:
-        st.metric("Período Analizado", "1971–2024", "54 años (IEA)")
+        st.metric("Muestra Primaria", f"{bundle['study_stats']['n_records']:,}", "51 países × 6 prod. (PJ)")
     with f2:
-        st.metric("Registros Producción", f"{bundle['study_stats']['n_records']:,}", "0 valores negativos")
+        st.metric("Partición 80/20", "11,607 / 2,902", "0 solapamiento")
     with f3:
-        st.metric("Gradient Boosting", "98.66%", "RMSE 3,124.29")
+        st.metric("Gradient Boosting", "R² 0.9820", "RMSE 600.89 PJ (495 árb.)")
     with f4:
-        st.metric("Varianza PCA (3D)", "93.8%", "79.7% en 2D")
+        st.metric("PCA Porcentual", "87.52% (3D)", "64.69% en 2D · 100% en 4D")
     with f5:
-        st.metric("Segmentación K-Means", "4 Clusters", "49 países")
+        st.metric("K-Means (k = 4)", "51 Países", "11 · 12 · 13 · 15 países")
 
     st.markdown(
         """
